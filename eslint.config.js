@@ -12,6 +12,9 @@ module.exports = [
     languageOptions: { ecmaVersion: 2023, sourceType: 'commonjs', globals: { ...globals.node } },
     rules: {
       'no-empty': ['error', { allowEmptyCatch: true }], // 專案慣例：try {} catch {} 刻意忽略錯誤
+      // ESLint 10 新增的推薦規則：只是寫法建議，關掉以維持既有程式碼不變
+      'no-useless-assignment': 'off',
+      'preserve-caught-error': 'off',
       'no-unused-vars': ['error', { args: 'none', caughtErrors: 'none' }],
       'no-control-regex': 'off', // 輸入清理刻意比對 0x00-0x1f 控制字元
       'no-irregular-whitespace': ['error', { skipStrings: true, skipTemplates: true }], // 中文字串裡的全形空白
