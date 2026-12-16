@@ -335,6 +335,7 @@
     else if (P.serverDown) { P.serverDown = false; P.updateNetState(); }
     P.all = j.files || [];
     for (const f of P.all) f.q = zhFold(f.name + '\n' + f.filename); // 搜尋用,先算好小寫+繁轉簡,打字時不必每個字都重算
+    MLSearch.addAlt(j.alt);
     P.byFile = new Map(P.all.map(f => [f.filename, f]));
     P.queue = P.queue.filter(e => e.kind !== 'lib' || P.libAvailable(e.filename)); // 已被刪除(且沒有離線檔)的檔案移出佇列
     $('acctBtn').hidden = false;
@@ -344,7 +345,7 @@
     P.loadCapabilities();
     // 先確認是哪個帳號(換帳號時會先清掉上一個人的資料)再載入播放清單;管理員才會接著更新 Bot 狀態
     P.loadMe().finally(P.loadPlaylists);
-    scheduleDurations(j.durationsPending);
+    scheduleDurations(j.durationsPending, j.altPending);
     autoOpenOffline();
   }
 
@@ -360,11 +361,12 @@
 
   // ── 歌曲長度:伺服器第一次用 ffprobe 讀整個音樂庫需要一點時間,讀到的陸續補進畫面(只改文字,不重畫列表)──
   let durTimer = 0, durTries = 0;
-  function scheduleDurations(pending) {
+  // 日文歌名的搜尋資料(alt)也是背景處理,幾秒就好,所以等待時間短一點
+  function scheduleDurations(pending, altPending) {
     clearTimeout(durTimer);
-    if (!pending) { durTries = 0; return; }
+    if (!pending && !altPending) { durTries = 0; return; }
     if (++durTries > 40) return; // 最多約 10 分鐘,之後等下次開頁
-    durTimer = setTimeout(refreshDurations, 15000);
+    durTimer = setTimeout(refreshDurations, altPending ? 4000 : 15000);
   }
   async function refreshDurations() {
     let j;
@@ -375,7 +377,9 @@
       if (f && nf.duration && f.duration !== nf.duration) { f.duration = nf.duration; changed = true; }
     }
     if (changed) paintDurations();
-    scheduleDurations(j.durationsPending);
+    // 正在搜尋時補上剛處理好的結果;沒有新增就不重畫,免得捲動位置跳掉
+    if (MLSearch.addAlt(j.alt) && P.libQuery.trim()) applyFilter();
+    scheduleDurations(j.durationsPending, j.altPending);
   }
   function paintDurations() {
     document.querySelectorAll('.row[data-key^="lib:"]').forEach((row) => {
@@ -404,10 +408,8 @@
   }
 
   function applyFilter() {
-    const q = zhFold(P.libQuery.trim());
-    P.view = P.all.filter(f =>
-      (!P.folder || (P.folder === 'private') === isPrivateFile(f.filename)) &&
-      (!q || f.q.includes(q)));
+    const list = P.all.filter(f => !P.folder || (P.folder === 'private') === isPrivateFile(f.filename));
+    P.view = MLSearch.filter(list, P.libQuery, (f) => f.q, (f) => f.name);
     P.libLimit = P.LIB_PAGE;
     if (P.shuffle) P.syncShuffleQueue(); // 篩選條件變了,隨機佇列要跟著畫面上的清單走(重新開頁時也靠這裡排好)
     render();

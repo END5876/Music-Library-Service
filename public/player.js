@@ -14,7 +14,7 @@
 //   playerMenus.js      ⋮ 選單、音樂庫管理、播放清單卡片
 //   player.js           初始化
 // 後面的檔案可以在載入時用前面的；前面的只能在函式裡（之後才執行）用後面的。
-// 不碰這些狀態的獨立檔案要更早載入：offlineStore.js（IndexedDB）、downloader.js（下載引擎）、
+// 不碰這些狀態的獨立檔案要更早載入：zhFold.js（繁簡通用）、searchMatch.js（搜尋比對，英文找日文歌名）、offlineStore.js（IndexedDB）、downloader.js（下載引擎）、
 //   playerUi.js（提示訊息、返回鍵層級、對話框）、playerDebug.js（除錯模式）、playerPlatform.js（Android 判斷、靜音保活）、
 //   playerGestures.js（手機手勢）、playerBots.js（「Bot 正在播放」頁籤）、playerUpload.js（上傳頁籤）
 (() => {

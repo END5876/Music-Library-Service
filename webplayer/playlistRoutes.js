@@ -15,6 +15,7 @@
 
 const express = require('express');
 const pl = require('./playlistStore');
+const jaIndex = require('../search/jaIndex');
 
 function mountPlaylists(app, { requireWebAuth, online, privateScope = () => ({}) }) {
   const deps = { isAllowedUrl: online.isAllowedUrl, cleanUrl: online.cleanUrl };
@@ -59,7 +60,11 @@ function mountPlaylists(app, { requireWebAuth, online, privateScope = () => ({})
     });
   });
 
-  app.get(BASE, requireWebAuth, handle((req) => ({ playlists: pl.list(owner(req)) })));
+  // alt：日文歌名的羅馬拼音與英文意思（搜尋用）；剛加入的歌背景處理好之後，下次讀取才會帶上
+  app.get(BASE, requireWebAuth, handle((req) => {
+    const playlists = pl.list(owner(req));
+    return { playlists, alt: jaIndex.lookup(playlists.flatMap((p) => p.items.map((it) => it.title))).alt };
+  }));
 
   app.post(BASE, requireWebAuth, json, handle(async (req) => {
     const b = req.body || {};

@@ -29,7 +29,11 @@
   }
 
   async function loadPlaylists() {
-    try { P.playlists = (await plApi('GET', P.PL_API)).playlists || []; } catch { return; }
+    try {
+      const j = await plApi('GET', P.PL_API);
+      P.playlists = j.playlists || [];
+      MLSearch.addAlt(j.alt);
+    } catch { return; }
     if (P.plOpen && !P.plById(P.plOpen)) { P.plOpen = null; dropLayer('pl'); }
     if (P.playlistCtx && P.plById(P.playlistCtx.id)) P.playlistCtx.items = P.plById(P.playlistCtx.id).items;
     renderPlaylists();
@@ -113,11 +117,10 @@
   }
   const offSub = (it) => it.kind === 'lib' ? (it.filename.includes('/') ? P.folderLabel(it.filename.split('/')[0]) : '音樂庫') : P.onlineSub(it);
   function renderOffline() {
-    const q = zhFold(P.offQuery.trim());
     let list = [...P.offlineKeys].map(offItem);
-    if (q) list = list.filter((it) => zhFold(it.title + '\n' + offSub(it)).includes(q));
     if (P.offSort === 'name') list.sort((a, b) => a.title.localeCompare(b.title, 'zh-Hant'));
     else list.sort((a, b) => b.at - a.at);
+    list = MLSearch.filter(list, P.offQuery, (it) => zhFold(it.title + '\n' + offSub(it)), (it) => it.title);
     P.offView = list;
     const ul = $('offList'); ul.textContent = '';
     const frag = document.createDocumentFragment();
@@ -317,8 +320,7 @@
   }
   // 播放清單內頁目前看得到的項目(套用頂部搜尋)
   function plVisible(p) {
-    const q = zhFold(P.plQuery.trim());
-    return q ? p.items.filter((it) => zhFold(P.itemTitle(it)).includes(q)) : p.items;
+    return MLSearch.filter(p.items, P.plQuery, (it) => zhFold(P.itemTitle(it)), P.itemTitle);
   }
 
   function renderPlDetail(p) {

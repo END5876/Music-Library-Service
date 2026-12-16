@@ -37,7 +37,7 @@ header（未設定 `MUSIC_LIB_SECRET` 時預設停用，見下方說明）。`fi
 串流播放器（不設定則完全不啟用，行為跟以前一樣）。播放器也支援漸進式網頁應用程式（PWA）：透過 HTTPS 或本機 `localhost` 開啟 `/player` 後，可使用瀏覽器的「安裝」功能加入桌面／主畫面，並以獨立視窗啟動。iOS／iPadOS 可使用 Safari 的「加入主畫面」。
 
 - 開啟 `https://<你的公開網域>/player`，按「使用 Discord 登入」。
-- 支援搜尋（也會比對資料夾名稱）、全部／公開／私人標籤（管理員）、上一首／下一首、隨機、循環（全部／單曲／不循環）、
+- 支援搜尋（也會比對資料夾名稱；繁體、簡體通用；日文歌名可以用羅馬拼音或英文意思找，例如 `yoru`、`night` 都找得到「夜に駆ける」）、全部／公開／私人標籤（管理員）、上一首／下一首、隨機、循環（全部／單曲／不循環）、
   拖曳進度（HTTP Range）、鍵盤快速鍵（空白＝播放／暫停，N／P＝下一首／上一首，
   S＝隨機，R＝循環，←／→＝快退／快進 10 秒），也支援手機鎖定畫面的媒體控制。
 
@@ -385,3 +385,5 @@ docker run -d --name music-library-service --restart unless-stopped \
 ## License
 
 [ISC](LICENSE)
+
+日文搜尋用的辭典 `search/ja-en.json.gz` 由 [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project)（© EDRDG，[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)）整理而成，這個檔案同樣以 CC BY-SA 4.0 授權；更新方式見 `scripts/build-ja-en.js`。

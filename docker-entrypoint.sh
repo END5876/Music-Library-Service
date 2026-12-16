@@ -12,6 +12,7 @@ if [ "$(id -u)" = "0" ]; then
            "${YTDLP_COOKIES_DIR:-}" \
            "$(dirname "${PLAYLISTS_FILE:-/app/data/x}")" \
            "$(dirname "${DURATIONS_FILE:-/app/data/x}")" \
+           "$(dirname "${JA_INDEX_FILE:-/app/data/x}")" \
            "$(dirname "${WEB_SESSION_SECRET_FILE:-/app/data/x}")"; do
     [ -n "$d" ] || continue
     mkdir -p "$d" 2>/dev/null || true

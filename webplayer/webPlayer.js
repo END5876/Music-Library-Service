@@ -18,6 +18,7 @@
 //   onlineRoutes.js    線上串流 API（/web/api/capabilities|search|info、/web/play）
 //   playlistRoutes.js  播放清單 API（/web/api/playlists/*，每個帳號各自一份）
 //   uploadRoutes.js    音檔上傳（/web/api/upload*；管理員；可選私人上傳 .private/<uid>/，只有本人看得到）
+//   ../search/jaIndex.js    日文歌名的羅馬拼音與英文意思（/web/api/list 與 /web/api/playlists 會帶上 alt，前端搜尋用）
 //   durationStore.js   歌曲長度快取（ffprobe 讀取，/web/api/list 會帶上 duration）
 //   libraryManageRoutes.js  音樂庫管理：移動（收藏到資料夾）／重新命名／刪除（/web/api/library/*；管理員）
 //   ../botSync/routes.js    Bot 正在播放＋遠端控制（/web/api/bots/*；管理員）
@@ -38,6 +39,7 @@ const { mountPlaylists } = require('./playlistRoutes');
 const { mountUploadRoutes } = require('./uploadRoutes');
 const { mountLibraryManageRoutes } = require('./libraryManageRoutes');
 const durationStore = require('./durationStore');
+const jaIndex = require('../search/jaIndex');
 const { mountWebApi: mountBotWebApi } = require('../botSync/routes');
 
 function mountWebPlayer(app, { store, libSecret, status, botHub }) {
@@ -79,6 +81,7 @@ function mountWebPlayer(app, { store, libSecret, status, botHub }) {
       const files = scope.uid ? [...await store.listAll(), ...await store.listPrivate(scope.uid)] : await store.listAll();
       // duration:歌曲長度(秒),還沒讀到的曲目不帶;durationsPending=true 表示背景還在讀,前端可稍後再要一次
       const { durations, pending } = durationStore.lookup(files, (fn) => store.resolveForRead(fn, scope));
+      const ja = jaIndex.lookup(files.map((f) => f.name));
       res.set('Cache-Control', 'no-store');
       res.json({
         files: files.map(({ filename, name, size, private: priv }) => {
@@ -89,6 +92,8 @@ function mountWebPlayer(app, { store, libSecret, status, botHub }) {
           return f;
         }),
         durationsPending: pending,
+        alt: ja.alt, // 歌名 → 羅馬拼音與英文意思,只有日文歌名才有
+        altPending: ja.pending,
       });
     } catch (err) {
       console.error('❌ [MusicLibrary] /web/api/list 失敗:', err);

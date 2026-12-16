@@ -23,7 +23,7 @@ module.exports = [
   {
     // 瀏覽器端：各檔是一般 <script>，彼此透過 window.ML* 溝通
     files: ['public/**/*.js'],
-    languageOptions: { sourceType: 'script', globals: { ...globals.browser, zhFold: 'readonly' } },
+    languageOptions: { sourceType: 'script', globals: { ...globals.browser, zhFold: 'readonly', MLSearch: 'readonly' } },
   },
   {
     files: ['public/sw.js'],
