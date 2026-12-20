@@ -112,6 +112,7 @@
   // ── 上傳音樂(管理員;面板在 playerUpload.js)──上傳完成後重新載入音樂庫清單
   // 頁籤上的數字徽章＝還在上傳／排隊／處理的首數
   const uploader = window.MLUpload.create({
+    askConfirm,
     onUploaded: (n) => { setStatus(`${n} 首已加進音樂庫`); loadList(null, { quiet: true }); },
     // 徽章:有還沒看過的失敗時顯示「!」(打開上傳頁才清掉),否則顯示還在進行的首數
     onPending: (n, failed) => document.querySelectorAll('[data-view="upload"], #libUploadBtn').forEach((b) => {

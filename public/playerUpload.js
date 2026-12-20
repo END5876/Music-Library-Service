@@ -4,7 +4,7 @@
 //     前端每 3 秒問一次處理進度（GET /web/api/upload/jobs）；傳完就可以關掉網頁，重新打開會接回進度
 //   - 放進共用音樂庫，或私人上傳（.private/<自己的 ID>/，其他帳號、Bot 都看不到）；私人上傳可選「保留原檔、不轉檔」
 //   - 開始前整批預檢（格式、單檔上限、私人配額、磁碟水位），頁面上方顯示目前用量
-// 對外：window.MLUpload.create({ onUploaded, onPending, onFailed }) → { init(), show(), hide(), busy(), showFailed() }
+// 對外：window.MLUpload.create({ askConfirm, onUploaded, onPending, onFailed }) → { init(), show(), hide(), busy(), showFailed() }
 //   init()：登入確認是管理員後呼叫，背景接回伺服器上的處理進度（不必打開頁籤）
 //   onPending(n, failed)：還在上傳／排隊／處理的首數，以及使用者還沒看過的失敗首數（頁籤徽章用）
 //   onFailed(n)：不在上傳頁時有新的失敗，n＝還沒看過的失敗首數（顯示不自動消失的提示）
@@ -30,11 +30,12 @@
     original: () => '已保留原檔',
   };
 
-  function create({ onUploaded, onPending, onFailed }) {
+  function create({ askConfirm, onUploaded, onPending, onFailed }) {
     let items = [];          // { id, file?, name, size, title, status, pct, msg, jobId? }；file 為 null＝重新整理前上傳、只剩伺服器紀錄
     let pollTimer = 0;
     let seq = 0;
     let running = false;
+    let confirming = false;
     let target = 'library';
     let preflightTimer = 0;
     let preflightTok = 0;
@@ -279,7 +280,27 @@
     }
 
     async function startAll() {
-      if (running) return;
+      if (running || confirming) return;
+      const pending = items.filter((it) => it.status === 'pending');
+      if (!pending.length) return;
+      if (target === 'library') {
+        const folder = $('upFolder').value.trim();
+        const where = folder ? `分類：「${folder}」` : '分類：未分類';
+        const names = pending.slice(0, 8).map((it) => '・' + (it.title.trim() || it.name)).join('\n')
+          + (pending.length > 8 ? `\n…還有 ${pending.length - 8} 首` : '');
+        confirming = true;
+        let ok;
+        try {
+          ok = await askConfirm(
+            `公開上傳 ${pending.length} 首到音樂庫？`,
+            `${where}\n大家和 Bot 都能播放。\n\n${names}`,
+            { ok: `公開上傳（${pending.length} 首）` },
+          );
+        } finally {
+          confirming = false;
+        }
+        if (!ok) return;
+      }
       running = true; stopRequested = false; syncButtons();
       try {
         for (;;) {
