@@ -6,7 +6,7 @@
 //
 //   GET    /web/api/playlists                       自己的全部播放清單
 //   POST   /web/api/playlists                       { name, items? } 建立
-//   PATCH  /web/api/playlists/:id                   { name } 重新命名
+//   PATCH  /web/api/playlists/:id                   { name?, sort? } 重新命名／切換排序
 //   DELETE /web/api/playlists/:id                   刪除
 //   POST   /web/api/playlists/:id/items             { items:[...] } 加入歌曲（重複的會略過）
 //   DELETE /web/api/playlists/:id/items/:itemId     移除歌曲
@@ -71,9 +71,10 @@ function mountPlaylists(app, { requireWebAuth, online, privateScope = () => ({})
     return { playlist: await pl.create(owner(req), b.name, b.items, { ...deps, scope: privateScope(req) }) };
   }));
 
-  app.patch(`${BASE}/:id`, requireWebAuth, json, handle((req) => ({
-    playlist: pl.rename(owner(req), req.params.id, (req.body || {}).name),
-  })));
+  app.patch(`${BASE}/:id`, requireWebAuth, json, handle((req) => {
+    const b = req.body || {};
+    return { playlist: pl.update(owner(req), req.params.id, { name: b.name, sort: b.sort }) };
+  }));
 
   app.delete(`${BASE}/:id`, requireWebAuth, handle((req) => {
     pl.remove(owner(req), req.params.id);

@@ -42,7 +42,10 @@ test('create：驗證項目、保留順序、去重，並寫入檔案', async ()
   assert.deepEqual(p.items.map((x) => x.filename || x.url), ['b.mp3', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'fav/c.flac']);
   assert.equal(p.items[0].title, 'B');
   assert.equal(p.items[2].title, 'c', '沒有標題時用檔名');
-  assert.deepEqual(p.items[1], { id: p.items[1].id, kind: 'online', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', title: 'Y', author: '', platform: 'YouTube', duration: '3:33' });
+  assert.equal(p.sort, 'manual', '新播放清單預設為手動排序');
+  assert.equal(typeof p.items[1].addedAt, 'number', '每個項目都有加入時間 addedAt');
+  assert.ok(p.items[1].addedAt > 0);
+  assert.deepEqual(p.items[1], { id: p.items[1].id, kind: 'online', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', title: 'Y', author: '', platform: 'YouTube', duration: '3:33', addedAt: p.items[1].addedAt });
   assert.equal(new Set(p.items.map((x) => x.id)).size, 3, '每個項目都有不重複的 id');
   assert.equal(saved().owners[A].find((x) => x.id === p.id).items.length, 3, '已寫入檔案');
 });
@@ -103,6 +106,37 @@ test('reorder：依給定順序排列，沒列到的項目接在後面（不會�
   const [a, b, c] = p.items.map((x) => x.id);
   assert.deepEqual(pl.reorder(A, p.id, [c, 'ghost', a]).items.map((x) => x.id), [c, a, b]);
   assert.throws(() => pl.reorder(A, p.id, 'nope'), (e) => e.status === 400);
+});
+
+test('setSort / update：切換排序方式與更新名稱，不合法的值回 400 且不覆蓋原值', async () => {
+  const p = await pl.create(A, 'sort', [], deps);
+  assert.equal(p.sort, 'manual');
+  assert.equal(pl.setSort(A, p.id, 'newest').sort, 'newest');
+  assert.equal(saved().owners[A].find((x) => x.id === p.id).sort, 'newest');
+  assert.equal(pl.update(A, p.id, { sort: 'oldest' }).sort, 'oldest');
+  assert.equal(pl.list(A).find((x) => x.id === p.id).name, 'sort', '只改排序不會動到名稱');
+  assert.equal(pl.update(A, p.id, { name: 'sorted' }).name, 'sorted');
+  assert.equal(pl.list(A).find((x) => x.id === p.id).sort, 'oldest', '只改名稱不會動到排序');
+  assert.throws(() => pl.setSort(A, p.id, 'random'), (e) => e.status === 400);
+  assert.throws(() => pl.update(A, p.id, {}), (e) => e.status === 400);
+  assert.throws(() => pl.update(A, p.id, { name: '   ', sort: 'manual' }), (e) => e.status === 400);
+  assert.equal(pl.list(A).find((x) => x.id === p.id).sort, 'oldest', '名稱驗證失敗時排序也不會被改到');
+  assert.throws(() => pl.setSort(B, p.id, 'newest'), (e) => e.status === 404);
+  pl.remove(A, p.id);
+});
+
+test('addItems：復原時保留合法的 addedAt，未來或不合法的時間改用當下', async () => {
+  const past = 1700000000000;
+  const before = Date.now();
+  const p = await pl.create(A, 'addedAt', [
+    { kind: 'lib', filename: 'a.mp3', addedAt: past },
+    { kind: 'lib', filename: 'b.mp3', addedAt: before + 999999999 },
+    { kind: 'lib', filename: 'fav/c.flac', addedAt: 'bad' },
+  ], deps);
+  assert.equal(p.items[0].addedAt, past);
+  assert.ok(p.items[1].addedAt >= before && p.items[1].addedAt <= Date.now());
+  assert.ok(p.items[2].addedAt >= before && p.items[2].addedAt <= Date.now());
+  pl.remove(A, p.id);
 });
 
 test('每個帳號各自一份：看不到、改不到、刪不到別人的播放清單', async () => {

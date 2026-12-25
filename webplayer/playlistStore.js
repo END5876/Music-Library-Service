@@ -9,9 +9,10 @@
 // 檔案格式：{ version: 2, owners: { "<Discord 使用者 ID>": [ 播放清單, … ] } }
 //   舊版（所有人共用）的 { playlists: [...] } 不搬移：改名備份成 playlists.json.shared-<時間>.bak 後從空的開始。
 //
-// 項目格式（id 由伺服器產生，同一個播放清單內不重複歌曲）：
-//   { id, kind:'lib',    filename, title }
-//   { id, kind:'online', url, title, author, platform, duration }
+//   播放清單格式：{ id, name, sort?: 'manual'|'newest'|'oldest', items, createdAt, updatedAt }
+//   項目格式（id 由伺服器產生，同一個播放清單內不重複歌曲；addedAt 為加入時間毫秒數）：
+//   { id, kind:'lib',    filename, title, addedAt }
+//   { id, kind:'online', url, title, author, platform, duration, addedAt }
 
 const fs = require('fs');
 const path = require('path');
@@ -28,6 +29,7 @@ const MAX_OWNERS = 1000;             // 有播放清單的帳號數
 const MAX_OWNER_ITEMS = 10000;       // 每個帳號所有清單合計的歌曲數
 const GLOBAL_MAX_ITEMS = 200000;     // 全部帳號合計（＝以前所有人共用時的上限 100 × 2000）
 const OWNER_ID = /^\d{17,20}$/;
+const SORT_MODES = new Set(['manual', 'newest', 'oldest']);
 
 class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -128,6 +130,16 @@ function cleanName(raw) {
   return s;
 }
 
+function cleanSort(raw) {
+  if (typeof raw !== 'string' || !SORT_MODES.has(raw)) throw new HttpError(400, '不支援的排序方式');
+  return raw;
+}
+
+function cleanAddedAt(v) {
+  if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0) return undefined;
+  return Math.min(Math.floor(v), now());
+}
+
 // 只在這個帳號自己的清單裡找：別人的播放清單 id 一律當作不存在
 function find(owner, id) {
   const p = ownerLists(owner).find((x) => x.id === id);
@@ -148,12 +160,14 @@ async function normalizeItem(raw, { isAllowedUrl, cleanUrl, scope }) {
     try { info = await store.exists(raw.filename, scope); } catch { return null; }
     if (!info.exists) return null;
     const base = path.posix.basename(info.filename).replace(/\.[^.]+$/, '');
-    return { kind: 'lib', filename: info.filename, title: str(raw.title, 200) || base };
+    const addedAt = cleanAddedAt(raw.addedAt);
+    return { kind: 'lib', filename: info.filename, title: str(raw.title, 200) || base, ...(addedAt ? { addedAt } : {}) };
   }
 
   if (raw.kind === 'online') {
     const url = cleanUrl(str(raw.url, 500));
     if (!isAllowedUrl(url)) return null;
+    const addedAt = cleanAddedAt(raw.addedAt);
     return {
       kind: 'online',
       url,
@@ -161,6 +175,7 @@ async function normalizeItem(raw, { isAllowedUrl, cleanUrl, scope }) {
       author: str(raw.author, 100),
       platform: raw.platform === 'Bilibili' ? 'Bilibili' : raw.platform === 'YouTube' ? 'YouTube' : '',
       duration: str(raw.duration, 20),
+      ...(addedAt ? { addedAt } : {}),
     };
   }
   return null;
@@ -197,7 +212,11 @@ function mergeItems(owner, p, items) {
   if (itemCount(Object.values(load().owners).flat()) + fresh.length > GLOBAL_MAX_ITEMS) {
     throw new HttpError(503, '播放清單的儲存空間已滿，請聯絡管理員');
   }
-  for (const it of fresh) p.items.push({ id: newId(), ...it });
+  const t = now();
+  for (const it of fresh) {
+    const { addedAt, ...rest } = it;
+    p.items.push({ id: newId(), ...rest, addedAt: addedAt || t });
+  }
   return fresh.length;
 }
 
@@ -211,7 +230,7 @@ async function create(owner, rawName, rawItems, deps) {
   const items = await normalizeMany(rawItems, deps);
   if (ownerLists(owner).length >= MAX_PLAYLISTS) throw new HttpError(400, `最多 ${MAX_PLAYLISTS} 個播放清單`);
   const t = now();
-  const p = { id: newId(), name, items: [], createdAt: t, updatedAt: t };
+  const p = { id: newId(), name, sort: 'manual', items: [], createdAt: t, updatedAt: t };
   mergeItems(owner, p, items); // 超過上限會在這裡丟錯，還沒佔用帳號名額
   ownerLists(owner, { create: true }).push(p);
   save();
@@ -221,6 +240,28 @@ async function create(owner, rawName, rawItems, deps) {
 function rename(owner, id, rawName) {
   const p = find(owner, id);
   p.name = cleanName(rawName);
+  p.updatedAt = now();
+  save();
+  return p;
+}
+
+function setSort(owner, id, rawSort) {
+  const p = find(owner, id);
+  p.sort = cleanSort(rawSort);
+  p.updatedAt = now();
+  save();
+  return p;
+}
+
+function update(owner, id, patch = {}) {
+  const p = find(owner, id);
+  const hasName = patch.name !== undefined;
+  const hasSort = patch.sort !== undefined;
+  if (!hasName && !hasSort) throw new HttpError(400, '請提供名稱或排序方式');
+  const nextName = hasName ? cleanName(patch.name) : p.name;
+  const nextSort = hasSort ? cleanSort(patch.sort) : p.sort;
+  p.name = nextName;
+  if (hasSort) p.sort = nextSort;
   p.updatedAt = now();
   save();
   return p;
@@ -306,4 +347,4 @@ function renameLibFile(from, to, { onlyOwner } = {}) {
   return changed;
 }
 
-module.exports = { HttpError, FILE, MAX_OWNER_ITEMS, list, create, rename, remove, addItems, removeItem, removeItems, reorder, renameLibFile };
+module.exports = { HttpError, FILE, MAX_OWNER_ITEMS, SORT_MODES, list, create, rename, setSort, update, remove, addItems, removeItem, removeItems, reorder, renameLibFile };

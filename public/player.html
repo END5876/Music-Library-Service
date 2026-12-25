@@ -235,6 +235,11 @@
       </div>
       </div>
       <div class="pl-listcol">
+      <div class="chips pl-sort" id="plSort" role="group" aria-label="排序方式" hidden>
+        <button class="chip active" type="button" data-sort="manual" aria-pressed="true">手動</button>
+        <button class="chip" type="button" data-sort="newest" aria-pressed="false">最新新增</button>
+        <button class="chip" type="button" data-sort="oldest" aria-pressed="false">最舊新增</button>
+      </div>
       <div class="sel-bar" id="plSelBar" hidden>
         <span class="sel-count"></span>
         <button class="btn btn-sm btn-secondary sel-all">全選</button>
@@ -326,6 +331,10 @@
         <button class="play-big" id="fToggle" aria-label="播放／暫停"><svg><use href="#i-play"/></svg></button>
         <button id="fNext" aria-label="下一首"><svg><use href="#i-next"/></svg></button>
         <button id="fRepeat" aria-label="循環模式"><svg><use href="#i-repeat"/></svg></button>
+      </div>
+      <div class="fvol">
+        <svg aria-hidden="true"><use href="#i-vol"/></svg>
+        <input type="range" id="fVol" min="0" max="100" value="100" aria-label="音量">
       </div>
     </div>
     <div class="queue">

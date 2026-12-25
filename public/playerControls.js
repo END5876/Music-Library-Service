@@ -49,9 +49,10 @@
       P.updateProgress();
     });
   }
-  $('vol').addEventListener('input', (e) => { audio.volume = e.target.value / 100; });
-  $('vol').value = Math.round(audio.volume * 100);
-  $('vol').style.setProperty('--p', Math.round(audio.volume * 100) + '%');
+  for (const id of ['vol', 'fVol']) {
+    $(id).addEventListener('input', (e) => { audio.volume = e.target.value / 100; });
+  }
+  P.syncVolumeUi();
   // iOS／iPadOS 不能用網頁調整音量(volume 設了也不會變),整個音量控制藏起來,只能用實體按鍵。
   // iPadOS 的 Safari 自稱 Mac,用「Mac＋多點觸控」辨認
   const isIOS = /iP(hone|od|ad)/.test(navigator.platform) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -160,8 +161,8 @@
       else if (P.plSel.on) P.setPlSelecting(false); else if (P.libSel.on) P.setLibSelecting(false);
     }
     // 焦點在進度條時瀏覽器本身也會處理方向鍵(±0.1%),要 preventDefault 才不會蓋掉 ±10 秒;音量條則保留原生行為
-    else if (e.key === 'ArrowRight' && P.seekable() && e.target.id !== 'vol') { e.preventDefault(); audio.currentTime = Math.min(audio.duration, audio.currentTime + 10); }
-    else if (e.key === 'ArrowLeft' && P.seekable() && e.target.id !== 'vol') { e.preventDefault(); audio.currentTime = Math.max(0, audio.currentTime - 10); }
+    else if (e.key === 'ArrowRight' && P.seekable() && e.target.id !== 'vol' && e.target.id !== 'fVol') { e.preventDefault(); audio.currentTime = Math.min(audio.duration, audio.currentTime + 10); }
+    else if (e.key === 'ArrowLeft' && P.seekable() && e.target.id !== 'vol' && e.target.id !== 'fVol') { e.preventDefault(); audio.currentTime = Math.max(0, audio.currentTime - 10); }
   });
 
   // ── 頁籤切換 ──

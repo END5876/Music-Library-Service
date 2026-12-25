@@ -11,7 +11,7 @@
   // 給其他檔案用的函式
   Object.assign(P, {
     currentEntry, pushHistory, play, playEntry, playFromQueue, pickNext, advance, prev, toggle, updatePositionState,
-    updateProgress, updatePlayIcons,
+    updateProgress, updatePlayIcons, syncVolumeUi,
   });
 
   // ── 播放 ──
@@ -239,9 +239,17 @@
     dbg('playing');
     P.preloadNext();
   });
+  function syncVolumeUi() {
+    const pct = Math.round(audio.volume * 100);
+    for (const id of ['vol', 'fVol']) {
+      const el = $(id);
+      if (!el) continue;
+      el.value = pct;
+      el.style.setProperty('--p', pct + '%');
+    }
+  }
   audio.addEventListener('volumechange', () => {
-    $('vol').value = Math.round(audio.volume * 100);
-    $('vol').style.setProperty('--p', Math.round(audio.volume * 100) + '%');
+    syncVolumeUi();
     P.savePrefs();
   });
   // 任何播放錯誤都先確認登入還有效(用輕量的 capabilities,不用抓整份清單)。

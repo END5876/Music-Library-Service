@@ -71,6 +71,12 @@ test('每個帳號只看得到、改得到自己的播放清單', async () => {
   assert.equal(still.items.length, 1, 'A 的清單沒被動到');
 
   assert.equal((await api('PATCH', `/web/api/playlists/${id}`, as(A), { name: '改名' })).status, 200, 'A 自己可以改');
+  const sorted = await api('PATCH', `/web/api/playlists/${id}`, as(A), { sort: 'newest' });
+  assert.equal(sorted.status, 200, 'A 可以切換排序方式');
+  assert.equal((await sorted.json()).playlist.sort, 'newest');
+  assert.equal((await api('PATCH', `/web/api/playlists/${id}`, as(B), { sort: 'oldest' })).status, 404, 'B 不能改 A 的排序');
+  assert.equal((await api('PATCH', `/web/api/playlists/${id}`, as(A), { sort: 'bogus' })).status, 400, '不合法的排序回 400');
+  assert.equal((await api('PATCH', `/web/api/playlists/${id}`, as(A), {})).status, 400, '空更新回 400');
 });
 
 test('修改次數上限：每個帳號每分鐘 120 次，讀取不計、別的帳號不受影響', async () => {

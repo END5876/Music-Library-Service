@@ -28,6 +28,22 @@
     return j;
   }
 
+  const PL_SORTS = ['manual', 'newest', 'oldest'];
+  const plSortMode = (p) => (p && PL_SORTS.includes(p.sort) ? p.sort : 'manual');
+  // 依播放清單目前的排序方式回傳項目（manual 回傳原陣列；newest/oldest 依 addedAt 排序，舊資料沒有 addedAt 時沿用原索引）
+  function plSortedItems(p) {
+    const items = p ? p.items : [];
+    const mode = plSortMode(p);
+    if (mode === 'manual') return items;
+    const idx = new Map(items.map((it, i) => [it, i]));
+    const ts = (it) => (typeof it.addedAt === 'number' && Number.isFinite(it.addedAt) ? it.addedAt : 0);
+    return items.slice().sort((a, b) => {
+      const ta = ts(a), tb = ts(b);
+      if (ta !== tb) return mode === 'newest' ? tb - ta : ta - tb;
+      return mode === 'newest' ? idx.get(b) - idx.get(a) : idx.get(a) - idx.get(b);
+    });
+  }
+
   async function loadPlaylists() {
     try {
       const j = await plApi('GET', P.PL_API);
@@ -35,7 +51,7 @@
       MLSearch.addAlt(j.alt);
     } catch { return; }
     if (P.plOpen && !P.plById(P.plOpen)) { P.plOpen = null; dropLayer('pl'); }
-    if (P.playlistCtx && P.plById(P.playlistCtx.id)) P.playlistCtx.items = P.plById(P.playlistCtx.id).items;
+    if (P.playlistCtx && P.plById(P.playlistCtx.id)) P.playlistCtx.items = plSortedItems(P.plById(P.playlistCtx.id));
     renderPlaylists();
   }
 
@@ -70,20 +86,20 @@
   function syncCtx(pid, { added = [], removedId = null, reordered = false } = {}) {
     if (!P.playlistCtx || P.playlistCtx.id !== pid) return;
     const p = P.plById(pid);
-    P.playlistCtx.items = p ? p.items : [];
+    P.playlistCtx.items = p ? plSortedItems(p) : [];
     if (removedId) P.queue = P.queue.filter((e) => e.src !== removedId);
-    for (const it of added) {
+    if (reordered && !P.shuffle) refillFromCtx();
+    else for (const it of added) {
       if (!ctxPlayable(it)) continue;
       const e = ctxEntry(it);
       if (P.shuffle) P.queue.splice(Math.floor(Math.random() * (P.queue.length + 1)), 0, e); else P.queue.push(e);
     }
-    if (reordered && !P.shuffle) refillFromCtx();
     P.renderNext();
   }
 
   function playPlaylist(pid, startId, { shuffleStart = false } = {}) {
     const p = P.plById(pid); if (!p) return;
-    if (!playCtx(pid, p.items, startId, shuffleStart)) return setStatus('這個播放清單沒有可播放的歌曲');
+    if (!playCtx(pid, plSortedItems(p), startId, shuffleStart)) return setStatus('這個播放清單沒有可播放的歌曲');
     if (shuffleStart) setStatus('隨機播放「' + p.name + '」');
   }
   // 以一組項目(播放清單或離線歌曲)作為播放範圍開始播;沒有可播的回 false
@@ -199,7 +215,8 @@
     const before = new Set((P.plById(pid) || { items: [] }).items.map((x) => x.id));
     const j = await plApi('POST', `${P.PL_API}/${pid}/items`, { items });
     P.upsertPlaylist(j.playlist);
-    syncCtx(pid, { added: j.playlist.items.filter((x) => !before.has(x.id)) });
+    const added = j.playlist.items.filter((x) => !before.has(x.id));
+    syncCtx(pid, { added, reordered: added.length > 0 && plSortMode(j.playlist) !== 'manual' });
     renderPlaylists();
     return j;
   }
@@ -266,6 +283,24 @@
     }
   }
 
+  async function setPlaylistSort(pid, sort) {
+    const p = P.plById(pid);
+    if (!p || !PL_SORTS.includes(sort) || plSortMode(p) === sort) return;
+    const oldSort = p.sort;
+    p.sort = sort;
+    syncCtx(pid, { reordered: true });
+    renderPlaylists();
+    try {
+      const j = await plApi('PATCH', `${P.PL_API}/${pid}`, { sort });
+      P.upsertPlaylist(j.playlist);
+      syncCtx(pid); renderPlaylists();
+    } catch (err) {
+      if (oldSort === undefined) delete p.sort; else p.sort = oldSort;
+      syncCtx(pid, { reordered: true }); renderPlaylists();
+      setStatus(err.message, { type: 'error' });
+    }
+  }
+
   function openPlaylist(id) {
     if (plSel.on) plSel.setMode(false);
     P.saveScroll();
@@ -318,19 +353,28 @@
       onClick: (ev) => plSel.on ? plSel.toggle(it.id, ev.shiftKey) : playPlaylist(p.id, it.id),
     });
   }
-  // 播放清單內頁目前看得到的項目(套用頂部搜尋)
+  // 播放清單內頁目前看得到的項目(套用排序與頂部搜尋)
   function plVisible(p) {
-    return MLSearch.filter(p.items, P.plQuery, (it) => zhFold(P.itemTitle(it)), P.itemTitle);
+    return MLSearch.filter(plSortedItems(p), P.plQuery, (it) => zhFold(P.itemTitle(it)), P.itemTitle);
   }
 
   function renderPlDetail(p) {
+    const sort = plSortMode(p);
     $('plTitle').textContent = p.name;
     P.paintPlCover(document.querySelector('#plDetailPane .pl-cover'), p);
     if (!P.plQuery && $('plSearch').value) $('plSearch').value = '';
+    const sortBox = $('plSort');
+    sortBox.hidden = !p.items.length;
+    sortBox.querySelectorAll('.chip').forEach((c) => {
+      const on = c.dataset.sort === sort;
+      c.classList.toggle('active', on);
+      c.setAttribute('aria-pressed', String(on));
+    });
     const ul = $('plItems'); ul.textContent = '';
     $('plItemsEmpty').hidden = p.items.length > 0;
+    const canDrag = sort === 'manual' && !P.plQuery.trim();
     const frag = document.createDocumentFragment();
-    plVisible(p).forEach((it, i) => frag.appendChild(plItemRow(p, it, !P.plQuery.trim(), i))); // 搜尋篩選時不能拖曳排序
+    plVisible(p).forEach((it, i) => frag.appendChild(plItemRow(p, it, canDrag, i))); // 搜尋篩選或自動排序時不能拖曳排序
     ul.appendChild(frag);
     if (plSel.on) {
       for (const id of [...plSel.set]) if (!p.items.some((it) => it.id === id)) plSel.set.delete(id); // 已被移除(例如別台裝置)的不再算選取
@@ -447,15 +491,20 @@
   const plToBotItem = (it) => (it.kind === 'lib'
     ? { kind: 'lib', filename: it.filename, title: it.title }
     : { kind: 'online', url: it.url, title: it.title, author: it.author, platform: it.platform, duration: it.duration });
+  $('plSort').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-sort]');
+    if (!b || !P.plOpen) return;
+    setPlaylistSort(P.plOpen, b.dataset.sort);
+  });
   $('plSelBot').addEventListener('click', () => {
     const p = P.plOpen && P.plById(P.plOpen); if (!p) return;
     const sel = new Set(plSelItems().map((it) => it.id));
-    P.bots.sendToBot(p.items.filter((it) => sel.has(it.id)).map(plToBotItem), () => setPlSelecting(false));
+    P.bots.sendToBot(plSortedItems(p).filter((it) => sel.has(it.id)).map(plToBotItem), () => setPlSelecting(false));
   });
   $('plToBot').addEventListener('click', () => {
     const p = P.plOpen && P.plById(P.plOpen); if (!p) return;
     if (!p.items.length) return setStatus('這個播放清單是空的');
-    P.bots.sendToBot(p.items.map(plToBotItem));
+    P.bots.sendToBot(plSortedItems(p).map(plToBotItem));
   });
 
   $('plRename').addEventListener('click', async () => {

@@ -238,6 +238,7 @@
       if (it.author) lines.push(['作者：', it.author]);
       if (it.duration && it.duration !== '未知') lines.push(['長度：', it.duration]);
     }
+    if (it.addedAt) lines.push(['加入時間：', new Date(it.addedAt).toLocaleString()]);
     lines.push(['離線狀態：', isOff ? '已下載到此裝置' : (P.dlState.has(key) ? '下載中' : '未下載')]);
     menuInfo(lines);
     placeMenu(anchor);

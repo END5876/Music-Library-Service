@@ -199,10 +199,10 @@ section{margin-top:28px;min-width:0}
 .vol svg{width:20px;height:20px}
 .vol-btn{display:none}
 .vol-pop{flex:1;min-width:0;display:flex;align-items:center}
-body.no-volume .vol{display:none}
+body.no-volume .vol,body.no-volume .fvol{display:none}
 /* 音量不是「狀態」,用中性色;粉紅只留給播放進度 */
-#vol{background:linear-gradient(to right,var(--text-2) var(--p,0%),#4a4a4a var(--p,0%))}
-#vol:hover{background:linear-gradient(to right,var(--text) var(--p,0%),#4a4a4a var(--p,0%))}
+#vol,#fVol{background:linear-gradient(to right,var(--text-2) var(--p,0%),#4a4a4a var(--p,0%))}
+#vol:hover,#fVol:hover{background:linear-gradient(to right,var(--text) var(--p,0%),#4a4a4a var(--p,0%))}
 
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:4px;border-radius:2px;background:linear-gradient(to right,var(--accent) var(--p,0%),#4a4a4a var(--p,0%));outline:0;cursor:pointer}
 input[type=range]:disabled{cursor:default;opacity:1}
@@ -264,6 +264,9 @@ body.is-offline .row[data-key]:not(.offline){opacity:.4}
 .fctrls button{width:48px;height:48px;border-radius:50%;flex-shrink:0}
 .fctrls .play-big{width:68px;height:68px;background:#fff;color:#000}
 .fctrls .play-big svg{width:38px;height:38px}
+.fvol{display:flex;align-items:center;gap:10px;width:min(100%,440px);color:var(--text-2)}
+.fvol svg{width:20px;height:20px}
+.fvol input{flex:1;min-width:0}
 .queue{overflow-y:auto;overflow-x:hidden;min-height:0;min-width:0;padding:4px 0}
 .queue-head{display:flex;align-items:center;justify-content:space-between;margin:6px 8px 10px;gap:8px;min-height:32px}
 .queue-head h3{font-size:14px;color:var(--text-2);font-weight:500}
@@ -323,7 +326,7 @@ body.is-offline .row[data-key]:not(.offline){opacity:.4}
 .storage-card > svg{color:var(--text-3)}
 .storage-card .hint{flex:1;padding:0;min-width:180px}
 #viewOffline .storage-card{margin-bottom:16px}
-.off-sort{margin-bottom:8px}
+.off-sort,.pl-sort{margin-bottom:8px}
 #offList .row.offline .dur::before{display:none} /* 這頁全部都是已下載,不用再逐首標記 */
 
 /* ── 播放清單內頁 ── */
@@ -391,7 +394,7 @@ body.pl-detail header .search{visibility:hidden}
   .full-body .queue{display:none}
   .full[data-tab="queue"] .left-pane{display:none}
   .full[data-tab="queue"] .queue{display:block;height:100%}
-  .big-cover{width:min(100%,36vh)}
+  .big-cover{width:min(100%,33vh)}
   .left-pane{gap:16px;overflow:hidden}
   .meta .t{font-size:20px}
   /* 觸控為主:列上的按鈕不靠滑過顯示,維持清楚可見 */
@@ -586,11 +589,12 @@ body.pl-detail header .search{visibility:hidden}
   .full-body .queue{display:none}
   .full[data-tab="queue"] .left-pane{display:none}
   .full[data-tab="queue"] .queue{display:block;height:100%}
-  .left-pane{display:grid;grid-template-columns:auto minmax(0,440px);grid-template-rows:1fr auto auto auto 1fr;justify-content:center;column-gap:40px;row-gap:12px;align-items:center;justify-items:start}
+  .left-pane{display:grid;grid-template-columns:auto minmax(0,440px);grid-template-rows:1fr auto auto auto auto 1fr;justify-content:center;column-gap:40px;row-gap:12px;align-items:center;justify-items:start}
   .big-cover{grid-column:1;grid-row:1/-1;width:min(40vw,60vh)}
   .meta{grid-column:2;grid-row:2}
   .seek{grid-column:2;grid-row:3}
   .fctrls{grid-column:2;grid-row:4}
+  .fvol{grid-column:2;grid-row:5}
   .fctrls button{width:44px;height:44px}
   .fctrls .play-big{width:56px;height:56px}
   .fctrls .play-big svg{width:32px;height:32px}
