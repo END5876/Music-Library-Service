@@ -6,7 +6,7 @@ ARG BGUTIL_PLUGIN_SHA256=a26b980bf6d8e8400d8f21445daa4d8381bf6183d20f0be309391f8
 
 # ── 建置 bgutil server（需要 TypeScript 編譯與 canvas 原生模組，在完整映像裡做）──
 # 基底映像固定到 digest，每次建置內容一致；新版由 Dependabot 每月開 PR 更新
-FROM node:24@sha256:2eff7bfe375e165896a9398f15ec98647a1882909c9fb31fca16dd3e1dfe3624 AS bgutil
+FROM node:24@sha256:94e2ee3f505eff24c7ce2b866a6df9285f9652c42c9beefd1070ec3effc13e1f AS bgutil
 ARG BGUTIL_VERSION
 ARG BGUTIL_SRC_SHA256
 ARG BGUTIL_PLUGIN_SHA256
@@ -20,7 +20,7 @@ RUN curl -fsSL https://github.com/Brainicism/bgutil-ytdlp-pot-provider/archive/r
       -o /build/bgutil-ytdlp-pot-provider.zip && \
     echo "${BGUTIL_PLUGIN_SHA256}  /build/bgutil-ytdlp-pot-provider.zip" | sha256sum -c -
 
-FROM node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+FROM node:24-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
 
 ENV NODE_ENV=production
 # yt-dlp 放在 node 使用者可寫的資料夾：服務以 node 身分執行，自動更新（yt-dlp -U）要能取代執行檔
